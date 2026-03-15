@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>demo exp — Voice AI Agent</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+
+    :root {
+      --bg: #030712;
+      --surface: #111827;
+      --surface-alt: #1F2937;
+      --border: #374151;
+      --text: #F3F4F6;
+      --text-muted: #9CA3AF;
+      --primary: #6C5CE7;
+      --primary-light: #A29BFE;
+      --accent: #00D2FF;
+      --green: #10B981;
+      --red: #EF4444;
+      --yellow: #F59E0B;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+    }
+
+    /* ─── Container ─── */
+    .container {
+      width: 100%;
+      max-width: 600px;
+    }
+
+    /* ─── Header ─── */
+    .header {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    .logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+
+    .logo-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .logo-icon svg {
+      width: 22px;
+      height: 22px;
+      fill: white;
+    }
+
+    .logo-text {
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: white;
+    }
+
+    .logo-text span {
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .header p {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    /* ─── Voice Panel ─── */
+    .voice-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 1.5rem;
+      padding: 2rem;
+      margin-bottom: 1.5rem;
+    }
+
+    /* ─── Start Button ─── */
+    .start-btn {
+      width: 120px;
+      height: 120px;
+      border-radius: 50%;
+      border: none;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      color: white;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 1.5rem;
+      transition: all 0.3s ease;
+      box-shadow: 0 0 30px rgba(108,92,231,0.3);
+      position: relative;
+    }
+
+    .start-btn:hover {
+      transform: scale(1.05);
+      box-shadow: 0 0 50px rgba(108,92,231,0.5);
+    }
+
+    .start-btn.active {
+      background: linear-gradient(135deg, var(--red), #DC2626);
+      box-shadow: 0 0 30px rgba(239,68,68,0.3);
+      animation: pulse-ring 2s ease-in-out infinite;
+    }
+
+    .start-btn svg {
+      width: 40px;
+      height: 40px;
+    }
+
+    @keyframes pulse-ring {
+      0%, 100% { box-shadow: 0 0 30px rgba(239,68,68,0.3); }
+      50% { box-shadow: 0 0 60px rgba(239,68,68,0.5), 0 0 100px rgba(239,68,68,0.2); }
+    }
+
+    /* ─── Visualizer ─── */
+    .visualizer {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: 40px;
+      margin-bottom: 1rem;
+    }
+
+    .viz-bar {
+      width: 4px;
+      height: 8px;
+      background: var(--primary);
+      border-radius: 2px;
+      transition: height 0.1s ease;
+    }
+
+    .viz-bar.active {
+      animation: viz-pulse 0.5s ease-in-out infinite alternate;
+    }
+
+    @keyframes viz-pulse {
+      0% { height: 8px; }
+      100% { height: 35px; }
+    }
+
+    .viz-bar:nth-child(1) { animation-delay: 0s; }
+    .viz-bar:nth-child(2) { animation-delay: 0.1s; }
+    .viz-bar:nth-child(3) { animation-delay: 0.2s; }
+    .viz-bar:nth-child(4) { animation-delay: 0.15s; }
+    .viz-bar:nth-child(5) { animation-delay: 0.25s; }
+    .viz-bar:nth-child(6) { animation-delay: 0.05s; }
+    .viz-bar:nth-child(7) { animation-delay: 0.3s; }
+    .viz-bar:nth-child(8) { animation-delay: 0.1s; }
+    .viz-bar:nth-child(9) { animation-delay: 0.2s; }
+
+    /* ─── Status ─── */
+    .status {
+      text-align: center;
+      margin-bottom: 1.5rem;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.4rem 1rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: var(--surface-alt);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-muted);
+    }
+
+    .status-dot.listening { background: var(--green); animation: blink 1.5s infinite; }
+    .status-dot.thinking { background: var(--yellow); animation: blink 0.5s infinite; }
+    .status-dot.speaking { background: var(--accent); animation: blink 0.8s infinite; }
+    .status-dot.error { background: var(--red); }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    /* ─── Transcript ─── */
+    .transcript-area {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 1.5rem;
+      padding: 1.5rem;
+      max-height: 400px;
+      overflow-y: auto;
+    }
+
+    .transcript-area h3 {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+      margin-bottom: 1rem;
+    }
+
+    .transcript-messages {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .msg {
+      padding: 0.75rem 1rem;
+      border-radius: 1rem;
+      font-size: 0.9rem;
+      line-height: 1.5;
+      max-width: 90%;
+      animation: fade-in 0.3s ease;
+    }
+
+    @keyframes fade-in {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .msg.user {
+      background: var(--primary);
+      color: white;
+      align-self: flex-end;
+      border-bottom-right-radius: 4px;
+    }
+
+    .msg.ai {
+      background: var(--surface-alt);
+      color: var(--text);
+      align-self: flex-start;
+      border-bottom-left-radius: 4px;
+      border: 1px solid var(--border);
+    }
+
+    .msg.interim {
+      background: transparent;
+      color: var(--text-muted);
+      font-style: italic;
+      align-self: flex-end;
+      border: 1px dashed var(--border);
+    }
+
+    .empty-state {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      padding: 2rem 0;
+    }
+
+    /* ─── Scrollbar ─── */
+    .transcript-area::-webkit-scrollbar { width: 6px; }
+    .transcript-area::-webkit-scrollbar-track { background: transparent; }
+    .transcript-area::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <div class="header">
+      <div class="logo">
+        <div class="logo-icon">
+          <svg viewBox="0 0 24 24"><path d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 010 1.971l-11.54 6.347a1.125 1.125 0 01-1.667-.985V5.653z"/></svg>
+        </div>
+        <div class="logo-text">demo <span>exp</span></div>
+      </div>
+      <p>AI Voice Sales Agent — Click the mic to start talking</p>
+    </div>
+
+    <!-- Voice Panel -->
+    <div class="voice-panel">
+      <!-- Visualizer -->
+      <div class="visualizer" id="visualizer">
+        <div class="viz-bar"></div>
+        <div class="viz-bar"></div>
+        <div class="viz-bar"></div>
+        <div class="viz-bar"></div>
+        <div class="viz-bar"></div>
+        <div class="viz-bar"></div>
+        <div class="viz-bar"></div>
+        <div class="viz-bar"></div>
+        <div class="viz-bar"></div>
+      </div>
+
+      <!-- Mic Button -->
+      <button class="start-btn" id="startBtn" onclick="toggleVoice()">
+        <svg id="micIcon" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
+        </svg>
+        <svg id="stopIcon" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="display:none">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 7.5A2.25 2.25 0 017.5 5.25h9a2.25 2.25 0 012.25 2.25v9a2.25 2.25 0 01-2.25 2.25h-9a2.25 2.25 0 01-2.25-2.25v-9z" />
+        </svg>
+      </button>
+
+      <!-- Status -->
+      <div class="status">
+        <div class="status-badge">
+          <div class="status-dot" id="statusDot"></div>
+          <span id="statusText">Ready</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Transcript -->
+    <div class="transcript-area" id="transcriptArea">
+      <h3>Conversation</h3>
+      <div class="transcript-messages" id="messages">
+        <div class="empty-state" id="emptyState">
+          Your conversation will appear here...
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ─── State ─────────────────────────────────────────────────
+    let ws = null;
+    let mediaStream = null;
+    let audioContext = null;
+    let processor = null;
+    let isActive = false;
+
+    // Audio playback queue
+    let audioQueue = [];
+    let isPlaying = false;
+    let playbackContext = null;
+
+    // ─── DOM ───────────────────────────────────────────────────
+    const startBtn = document.getElementById("startBtn");
+    const micIcon = document.getElementById("micIcon");
+    const stopIcon = document.getElementById("stopIcon");
+    const statusDot = document.getElementById("statusDot");
+    const statusText = document.getElementById("statusText");
+    const messages = document.getElementById("messages");
+    const emptyState = document.getElementById("emptyState");
+    const vizBars = document.querySelectorAll(".viz-bar");
+    let interimEl = null;
+
+    // ─── Toggle Voice ──────────────────────────────────────────
+    async function toggleVoice() {
+      if (isActive) {
+        stopVoice();
+      } else {
+        await startVoice();
+      }
+    }
+
+    // ─── Start Voice ───────────────────────────────────────────
+    async function startVoice() {
+      try {
+        // Get mic access
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            sampleRate: 16000,
+            channelCount: 1,
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+        });
+
+        // Connect WebSocket
+        const protocol = location.protocol === "https:" ? "wss:" : "ws:";
+        ws = new WebSocket(`${protocol}//${location.host}`);
+        ws.binaryType = "arraybuffer";
+
+        ws.onopen = () => {
+          console.log("WebSocket connected");
+          ws.send(JSON.stringify({ type: "start" }));
+          startAudioProcessing();
+          setActive(true);
+        };
+
+        ws.onmessage = handleServerMessage;
+
+        ws.onclose = () => {
+          console.log("WebSocket closed");
+          stopVoice();
+        };
+
+        ws.onerror = (err) => {
+          console.error("WebSocket error:", err);
+          updateStatus("Error", "error");
+        };
+      } catch (err) {
+        console.error("Failed to start:", err);
+        alert("Microphone access is required. Please allow mic access and try again.");
+      }
+    }
+
+    // ─── Stop Voice ────────────────────────────────────────────
+    function stopVoice() {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "stop" }));
+        ws.close();
+      }
+      ws = null;
+
+      if (processor) {
+        processor.disconnect();
+        processor = null;
+      }
+      if (audioContext) {
+        audioContext.close();
+        audioContext = null;
+      }
+      if (mediaStream) {
+        mediaStream.getTracks().forEach((t) => t.stop());
+        mediaStream = null;
+      }
+
+      audioQueue = [];
+      isPlaying = false;
+      setActive(false);
+      updateStatus("Ready", "");
+    }
+
+    // ─── Audio Processing (mic → WebSocket) ────────────────────
+    function startAudioProcessing() {
+      audioContext = new AudioContext({ sampleRate: 16000 });
+      const source = audioContext.createMediaStreamSource(mediaStream);
+
+      // Use ScriptProcessorNode for PCM access
+      processor = audioContext.createScriptProcessor(4096, 1, 1);
+
+      processor.onaudioprocess = (e) => {
+        if (!ws || ws.readyState !== WebSocket.OPEN) return;
+
+        const input = e.inputBuffer.getChannelData(0);
+        // Convert Float32 to Int16 PCM
+        const pcm = new Int16Array(input.length);
+        for (let i = 0; i < input.length; i++) {
+          const s = Math.max(-1, Math.min(1, input[i]));
+          pcm[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+        }
+        ws.send(pcm.buffer);
+      };
+
+      source.connect(processor);
+      processor.connect(audioContext.destination);
+    }
+
+    // ─── Handle Server Messages ────────────────────────────────
+    function handleServerMessage(event) {
+      if (event.data instanceof ArrayBuffer) {
+        // Audio data from ElevenLabs TTS
+        audioQueue.push(event.data);
+        if (!isPlaying) {
+          playNextChunk();
+        }
+        return;
+      }
+
+      try {
+        const msg = JSON.parse(event.data);
+
+        switch (msg.type) {
+          case "transcript":
+            handleTranscript(msg);
+            break;
+          case "ai_response":
+            addMessage("ai", msg.text);
+            break;
+          case "ai_done":
+            // AI finished speaking
+            break;
+          case "status":
+            const statusMap = {
+              "Listening...": "listening",
+              "Thinking...": "thinking",
+              "Speaking...": "speaking",
+            };
+            updateStatus(msg.message, statusMap[msg.message] || "");
+            setVisualizerActive(msg.message === "Listening...");
+            break;
+          case "error":
+            updateStatus(msg.message, "error");
+            break;
+        }
+      } catch (e) {
+        // binary data that wasn't ArrayBuffer
+      }
+    }
+
+    // ─── Transcript Handling ───────────────────────────────────
+    function handleTranscript(msg) {
+      if (emptyState) emptyState.remove();
+
+      if (msg.is_final) {
+        // Remove interim element
+        if (interimEl) {
+          interimEl.remove();
+          interimEl = null;
+        }
+        addMessage("user", msg.text);
+      } else {
+        // Update or create interim element
+        if (!interimEl) {
+          interimEl = document.createElement("div");
+          interimEl.className = "msg interim";
+          messages.appendChild(interimEl);
+        }
+        interimEl.textContent = msg.text;
+        scrollToBottom();
+      }
+    }
+
+    // ─── Add Message ───────────────────────────────────────────
+    function addMessage(role, text) {
+      if (emptyState) emptyState.remove();
+      const el = document.createElement("div");
+      el.className = `msg ${role}`;
+      el.textContent = text;
+      messages.appendChild(el);
+      scrollToBottom();
+    }
+
+    function scrollToBottom() {
+      const area = document.getElementById("transcriptArea");
+      area.scrollTop = area.scrollHeight;
+    }
+
+    // ─── Audio Playback ────────────────────────────────────────
+    async function playNextChunk() {
+      if (audioQueue.length === 0) {
+        isPlaying = false;
+        return;
+      }
+
+      isPlaying = true;
+
+      // Combine all queued chunks into one buffer
+      const allChunks = audioQueue.splice(0, audioQueue.length);
+      const totalLength = allChunks.reduce((sum, c) => sum + c.byteLength, 0);
+      const combined = new Uint8Array(totalLength);
+      let offset = 0;
+      for (const chunk of allChunks) {
+        combined.set(new Uint8Array(chunk), offset);
+        offset += chunk.byteLength;
+      }
+
+      try {
+        if (!playbackContext) {
+          playbackContext = new AudioContext();
+        }
+        const audioBuffer = await playbackContext.decodeAudioData(combined.buffer.slice(0));
+        const source = playbackContext.createBufferSource();
+        source.buffer = audioBuffer;
+        source.connect(playbackContext.destination);
+        source.onended = () => {
+          // Check if more chunks arrived while playing
+          if (audioQueue.length > 0) {
+            playNextChunk();
+          } else {
+            isPlaying = false;
+          }
+        };
+        source.start();
+      } catch (err) {
+        console.error("Audio playback error:", err);
+        isPlaying = false;
+
+        // Try again with remaining chunks
+        if (audioQueue.length > 0) {
+          setTimeout(playNextChunk, 100);
+        }
+      }
+    }
+
+    // ─── UI Helpers ────────────────────────────────────────────
+    function setActive(active) {
+      isActive = active;
+      startBtn.classList.toggle("active", active);
+      micIcon.style.display = active ? "none" : "block";
+      stopIcon.style.display = active ? "block" : "none";
+    }
+
+    function updateStatus(text, state) {
+      statusText.textContent = text;
+      statusDot.className = "status-dot " + state;
+    }
+
+    function setVisualizerActive(active) {
+      vizBars.forEach((bar) => {
+        bar.classList.toggle("active", active);
+      });
+    }
+  </script>
+</body>
+</html>
