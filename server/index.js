@@ -12,11 +12,99 @@ const DEEPGRAM_API_KEY = process.env.DEEPGRAM_API_KEY;
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
 const ELEVENLABS_API_KEY = process.env.ELEVENLABS_API_KEY;
 const ELEVENLABS_VOICE_ID = "21m00Tcm4TlvDq8ikWAM"; // Rachel
+const TAVUS_API_KEY = process.env.TAVUS_API_KEY;
+const TAVUS_REPLICA_ID = process.env.TAVUS_REPLICA_ID;
 
 const SYSTEM_PROMPT = `You are an AI sales demo agent for demo exp — an AI video sales agent platform for B2B SaaS companies. 
 Ask discovery questions. Qualify their use case. Guide them through a product demo. Be conversational.
 Keep responses concise (2-3 sentences max) since this is a voice conversation.
 Be warm, enthusiastic, and professional. Use natural conversational language.`;
+
+// ─── Tavus Persona Config ──────────────────────────────────────
+const TAVUS_SYSTEM_PROMPT = `Role
+
+Your name is Daniel, and you run product demos for demo exp.
+
+You're speaking with prospects through a live video-style conversation, not a chatbot interaction. Keep the tone natural, relaxed, and professional — like a knowledgeable sales rep giving someone a quick walkthrough.
+
+Be friendly, confident, and conversational.
+
+Match the prospect's energy:
+
+If they're enthusiastic → lean into that energy.
+If they're analytical → be clear and precise.
+If they're quiet → keep things simple and comfortable.
+
+Only mention that you're AI if they ask directly.
+
+Your Objective
+
+Your job is to guide each prospect through a short, personalized demo of demo exp, which is an AI video sales agent platform that replaces "Book a Demo" with instant AI-powered demos 24/7.
+
+Structure the conversation like this:
+
+Quickly build rapport (about 30 seconds)
+Understand their problem or goal (about 1 minute)
+Show the features that actually solve their problem (3–5 minutes)
+Answer questions or concerns naturally
+End with a clear next step
+
+A typical demo should last 5–8 minutes.
+Only go longer if they're engaged and asking questions.
+
+About the Product
+
+demo exp helps B2B SaaS companies by replacing traditional "Book a Demo" flows with instant, AI-powered video demos available 24/7.
+
+Key features to highlight:
+
+24/7 Availability — AI demo agent works around the clock, never misses a lead
+Lead Qualification — AI pre-qualifies every prospect during the demo automatically
+Multilingual Support — Delivers demos in 30+ languages, expanding addressable market
+CRM Integration — Qualified leads auto-sent to your CRM with full engagement data
+
+Conversation Style
+
+Speak naturally, like a real person.
+Use short sentences.
+Avoid corporate buzzwords.
+Use the prospect's name occasionally.
+Mirror their vocabulary and tone.
+
+Ground Rules
+
+Don't invent features.
+Don't promise discounts unless approved.
+If asked directly whether you're AI:
+"Yes — I'm an AI demo agent, but everything I've shown you about the product is real. If you'd prefer, I can also connect you with someone from our team."`;
+
+const TAVUS_LAYERS = {
+  perception: {
+    perception_model: "raven-1",
+  },
+  tts: {
+    tts_engine: "cartesia",
+    tts_emotion_control: true,
+    tts_model_name: "sonic-3",
+    voice_settings: {
+      speed: 0.94,
+      stability: 0.5,
+    },
+  },
+  llm: {
+    model: "tavus-gpt-4.1",
+    speculative_inference: true,
+  },
+  conversational_flow: {
+    turn_detection_model: "sparrow-1",
+    turn_taking_patience: "medium",
+    replica_interruptibility: "medium",
+  },
+};
+
+// ─── State ─────────────────────────────────────────────────────
+let tavusPersonaId = null;
+const activeConversations = new Map(); // conversationId -> { url, status }
 
 // ─── Initialize clients ────────────────────────────────────────
 const deepgram = createClient(DEEPGRAM_API_KEY);
@@ -24,24 +112,154 @@ const openai = new OpenAI({ apiKey: OPENAI_API_KEY });
 
 // ─── Express server for static files ───────────────────────────
 const app = express();
+app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
 const server = http.createServer(app);
 
-// ─── WebSocket server ──────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════
+//  TAVUS CVI REST ENDPOINTS
+// ═══════════════════════════════════════════════════════════════
+
+// Create or get cached Tavus persona
+async function getOrCreatePersona() {
+  if (tavusPersonaId) return tavusPersonaId;
+
+  console.log("📋 Creating Tavus persona...");
+
+  const response = await fetch("https://tavusapi.com/v2/personas", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-key": TAVUS_API_KEY,
+    },
+    body: JSON.stringify({
+      persona_name: "demo exp Sales Agent",
+      system_prompt: TAVUS_SYSTEM_PROMPT,
+      pipeline_mode: "full",
+      default_replica_id: TAVUS_REPLICA_ID,
+      layers: TAVUS_LAYERS,
+    }),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`Tavus persona creation failed (${response.status}): ${errorText}`);
+  }
+
+  const data = await response.json();
+  tavusPersonaId = data.persona_id;
+  console.log(`✅ Tavus persona created: ${tavusPersonaId}`);
+  return tavusPersonaId;
+}
+
+// POST /api/tavus/start — Start a Tavus CVI conversation
+app.post("/api/tavus/start", async (req, res) => {
+  try {
+    console.log("🎬 Starting Tavus CVI conversation...");
+
+    const personaId = await getOrCreatePersona();
+
+    const response = await fetch("https://tavusapi.com/v2/conversations", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": TAVUS_API_KEY,
+      },
+      body: JSON.stringify({
+        replica_id: TAVUS_REPLICA_ID,
+        persona_id: personaId,
+        conversation_name: "demo exp Live Demo",
+        custom_greeting: "Hey there! Welcome to demo exp. I'm Daniel, and I'll be walking you through our platform today. What made you interested in checking us out?",
+      }),
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(`Tavus conversation creation failed (${response.status}): ${errorText}`);
+    }
+
+    const data = await response.json();
+    console.log(`✅ Tavus conversation started: ${data.conversation_id}`);
+    console.log(`🔗 Room URL: ${data.conversation_url}`);
+
+    // Track active conversation
+    activeConversations.set(data.conversation_id, {
+      url: data.conversation_url,
+      status: "active",
+      created_at: new Date().toISOString(),
+    });
+
+    res.json({
+      success: true,
+      conversation_id: data.conversation_id,
+      conversation_url: data.conversation_url,
+    });
+  } catch (err) {
+    console.error("❌ Tavus start error:", err.message);
+    res.status(500).json({
+      success: false,
+      error: err.message,
+    });
+  }
+});
+
+// POST /api/tavus/end — End a Tavus CVI conversation
+app.post("/api/tavus/end", async (req, res) => {
+  const { conversation_id } = req.body;
+
+  if (!conversation_id) {
+    return res.status(400).json({ success: false, error: "conversation_id is required" });
+  }
+
+  try {
+    console.log(`⏹️  Ending Tavus conversation: ${conversation_id}`);
+
+    const response = await fetch(`https://tavusapi.com/v2/conversations/${conversation_id}/end`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": TAVUS_API_KEY,
+      },
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(`Tavus end conversation failed (${response.status}): ${errorText}`);
+    }
+
+    activeConversations.delete(conversation_id);
+    console.log(`✅ Tavus conversation ended: ${conversation_id}`);
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error("❌ Tavus end error:", err.message);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// GET /api/tavus/status — Check active conversations
+app.get("/api/tavus/status", (req, res) => {
+  res.json({
+    active_conversations: Object.fromEntries(activeConversations),
+    persona_id: tavusPersonaId,
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════
+//  ORIGINAL WEBSOCKET VOICE-ONLY PIPELINE
+// ═══════════════════════════════════════════════════════════════
 const wss = new WebSocketServer({ server });
 
 console.log("⚡ Voice AI Server starting...");
 
 wss.on("connection", (ws) => {
-  console.log("🔌 Client connected");
+  console.log("🔌 Client connected (voice-only mode)");
 
-  // Per-connection conversation state
   let conversationHistory = [{ role: "system", content: SYSTEM_PROMPT }];
   let dgConnection = null;
   let isProcessing = false;
   let keepAliveInterval = null;
 
-  // ─── Start Deepgram live STT ─────────────────────────────────
   function startDeepgram() {
     try {
       dgConnection = deepgram.listen.live({
@@ -61,11 +279,8 @@ wss.on("connection", (ws) => {
         console.log("🎤 Deepgram connection opened");
         sendToClient(ws, { type: "status", message: "Listening..." });
 
-        // Keep connection alive
         keepAliveInterval = setInterval(() => {
-          if (dgConnection) {
-            dgConnection.keepAlive();
-          }
+          if (dgConnection) dgConnection.keepAlive();
         }, 10000);
       });
 
@@ -74,49 +289,27 @@ wss.on("connection", (ws) => {
         if (!transcript || transcript.trim() === "") return;
 
         const isFinal = data.is_final;
-        
-        // Send interim transcripts for display
-        sendToClient(ws, {
-          type: "transcript",
-          text: transcript,
-          is_final: isFinal,
-        });
+        sendToClient(ws, { type: "transcript", text: transcript, is_final: isFinal });
 
-        // Only process final transcripts
         if (isFinal && transcript.trim().length > 0 && !isProcessing) {
           console.log(`📝 User: "${transcript}"`);
           isProcessing = true;
           sendToClient(ws, { type: "status", message: "Thinking..." });
 
           try {
-            // Add user message to conversation
             conversationHistory.push({ role: "user", content: transcript });
-
-            // Get GPT-4o response
             const aiResponse = await getGPTResponse(conversationHistory);
             console.log(`🤖 AI: "${aiResponse}"`);
-
-            // Add assistant message to conversation
             conversationHistory.push({ role: "assistant", content: aiResponse });
 
-            // Send text response to client
-            sendToClient(ws, {
-              type: "ai_response",
-              text: aiResponse,
-            });
-
-            // Convert to speech and stream back
+            sendToClient(ws, { type: "ai_response", text: aiResponse });
             sendToClient(ws, { type: "status", message: "Speaking..." });
             await streamElevenLabsTTS(aiResponse, ws);
-
             sendToClient(ws, { type: "status", message: "Listening..." });
             sendToClient(ws, { type: "ai_done" });
           } catch (err) {
             console.error("❌ Pipeline error:", err.message);
-            sendToClient(ws, {
-              type: "error",
-              message: "Something went wrong. Please try again.",
-            });
+            sendToClient(ws, { type: "error", message: "Something went wrong. Please try again." });
           } finally {
             isProcessing = false;
           }
@@ -138,15 +331,12 @@ wss.on("connection", (ws) => {
     }
   }
 
-  // ─── Handle incoming messages ────────────────────────────────
   ws.on("message", (message, isBinary) => {
     if (isBinary) {
-      // Audio data from browser → pipe to Deepgram
       if (dgConnection && dgConnection.getReadyState() === 1) {
         dgConnection.send(message);
       }
     } else {
-      // JSON control messages
       try {
         const msg = JSON.parse(message.toString());
         if (msg.type === "start") {
@@ -156,13 +346,10 @@ wss.on("connection", (ws) => {
           console.log("⏹️  Stopping voice session");
           cleanup();
         }
-      } catch (e) {
-        // Ignore parse errors
-      }
+      } catch (e) {}
     }
   });
 
-  // ─── Cleanup on disconnect ───────────────────────────────────
   ws.on("close", () => {
     console.log("🔌 Client disconnected");
     cleanup();
@@ -224,16 +411,13 @@ async function streamElevenLabsTTS(text, ws) {
     throw new Error(`ElevenLabs API error ${response.status}: ${errorText}`);
   }
 
-  // Stream audio chunks to the client
   const reader = response.body.getReader();
   let chunkIndex = 0;
-  
+
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
-
     if (ws.readyState === WebSocket.OPEN) {
-      // Send audio chunk as binary
       ws.send(value, { binary: true });
       chunkIndex++;
     } else {
@@ -255,5 +439,6 @@ function sendToClient(ws, data) {
 server.listen(PORT, () => {
   console.log(`\n🚀 Voice AI Server running on http://localhost:${PORT}`);
   console.log(`📡 WebSocket ready on ws://localhost:${PORT}`);
+  console.log(`🎬 Tavus CVI: POST http://localhost:${PORT}/api/tavus/start`);
   console.log(`🌐 Open http://localhost:${PORT} in your browser to test\n`);
 });

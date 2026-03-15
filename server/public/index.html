@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>demo exp — Voice AI Agent</title>
+  <title>demo exp — AI Sales Demo Agent</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/@daily-co/daily-js"></script>
   <style>
     *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
 
@@ -35,133 +36,100 @@
       padding: 2rem;
     }
 
-    /* ─── Container ─── */
-    .container {
-      width: 100%;
-      max-width: 600px;
-    }
+    .container { width: 100%; max-width: 600px; }
 
     /* ─── Header ─── */
-    .header {
-      text-align: center;
-      margin-bottom: 2rem;
-    }
+    .header { text-align: center; margin-bottom: 2rem; }
 
-    .logo {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-      margin-bottom: 1rem;
-    }
-
+    .logo { display: inline-flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem; }
     .logo-icon {
-      width: 40px;
-      height: 40px;
-      border-radius: 12px;
+      width: 40px; height: 40px; border-radius: 12px;
       background: linear-gradient(135deg, var(--primary), var(--accent));
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      display: flex; align-items: center; justify-content: center;
     }
-
-    .logo-icon svg {
-      width: 22px;
-      height: 22px;
-      fill: white;
-    }
-
-    .logo-text {
-      font-size: 1.5rem;
-      font-weight: 800;
-      color: white;
-    }
-
+    .logo-icon svg { width: 22px; height: 22px; fill: white; }
+    .logo-text { font-size: 1.5rem; font-weight: 800; color: white; }
     .logo-text span {
       background: linear-gradient(135deg, var(--primary), var(--accent));
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
     }
+    .header p { color: var(--text-muted); font-size: 0.9rem; }
 
-    .header p {
-      color: var(--text-muted);
-      font-size: 0.9rem;
+    /* ─── Mode Selector ─── */
+    .mode-tabs {
+      display: flex; gap: 0.5rem; justify-content: center;
+      margin-bottom: 1.5rem;
     }
+    .mode-tab {
+      padding: 0.6rem 1.2rem; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text-muted);
+      font-size: 0.85rem; font-weight: 600; cursor: pointer;
+      transition: all 0.3s ease; display: flex; align-items: center; gap: 0.5rem;
+    }
+    .mode-tab:hover { border-color: var(--primary); color: var(--text); }
+    .mode-tab.active {
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      color: white; border-color: transparent;
+    }
+    .mode-tab svg { width: 18px; height: 18px; }
 
     /* ─── Voice Panel ─── */
     .voice-panel {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 1.5rem;
-      padding: 2rem;
-      margin-bottom: 1.5rem;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 1.5rem; padding: 2rem; margin-bottom: 1.5rem;
     }
 
-    /* ─── Start Button ─── */
-    .start-btn {
-      width: 120px;
-      height: 120px;
-      border-radius: 50%;
-      border: none;
+    /* ─── Buttons ─── */
+    .action-btn {
+      width: 120px; height: 120px; border-radius: 50%; border: none;
+      color: white; cursor: pointer; display: flex; align-items: center;
+      justify-content: center; margin: 0 auto 1.5rem;
+      transition: all 0.3s ease; position: relative;
+    }
+    .action-btn svg { width: 40px; height: 40px; }
+    .action-btn:hover { transform: scale(1.05); }
+
+    .mic-btn {
       background: linear-gradient(135deg, var(--primary), var(--accent));
-      color: white;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin: 0 auto 1.5rem;
-      transition: all 0.3s ease;
       box-shadow: 0 0 30px rgba(108,92,231,0.3);
-      position: relative;
     }
-
-    .start-btn:hover {
-      transform: scale(1.05);
-      box-shadow: 0 0 50px rgba(108,92,231,0.5);
-    }
-
-    .start-btn.active {
+    .mic-btn:hover { box-shadow: 0 0 50px rgba(108,92,231,0.5); }
+    .mic-btn.active {
       background: linear-gradient(135deg, var(--red), #DC2626);
       box-shadow: 0 0 30px rgba(239,68,68,0.3);
       animation: pulse-ring 2s ease-in-out infinite;
     }
 
-    .start-btn svg {
-      width: 40px;
-      height: 40px;
+    .video-btn {
+      background: linear-gradient(135deg, #10B981, #059669);
+      box-shadow: 0 0 30px rgba(16,185,129,0.3);
+    }
+    .video-btn:hover { box-shadow: 0 0 50px rgba(16,185,129,0.5); }
+    .video-btn.loading {
+      opacity: 0.7; cursor: wait;
+      animation: pulse-ring-green 2s ease-in-out infinite;
     }
 
     @keyframes pulse-ring {
       0%, 100% { box-shadow: 0 0 30px rgba(239,68,68,0.3); }
-      50% { box-shadow: 0 0 60px rgba(239,68,68,0.5), 0 0 100px rgba(239,68,68,0.2); }
+      50% { box-shadow: 0 0 60px rgba(239,68,68,0.5); }
+    }
+    @keyframes pulse-ring-green {
+      0%, 100% { box-shadow: 0 0 30px rgba(16,185,129,0.3); }
+      50% { box-shadow: 0 0 60px rgba(16,185,129,0.5); }
     }
 
     /* ─── Visualizer ─── */
     .visualizer {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 4px;
-      height: 40px;
-      margin-bottom: 1rem;
+      display: flex; align-items: center; justify-content: center;
+      gap: 4px; height: 40px; margin-bottom: 1rem;
     }
-
     .viz-bar {
-      width: 4px;
-      height: 8px;
-      background: var(--primary);
-      border-radius: 2px;
-      transition: height 0.1s ease;
+      width: 4px; height: 8px; background: var(--primary);
+      border-radius: 2px; transition: height 0.1s ease;
     }
-
-    .viz-bar.active {
-      animation: viz-pulse 0.5s ease-in-out infinite alternate;
-    }
-
-    @keyframes viz-pulse {
-      0% { height: 8px; }
-      100% { height: 35px; }
-    }
-
+    .viz-bar.active { animation: viz-pulse 0.5s ease-in-out infinite alternate; }
+    @keyframes viz-pulse { 0% { height: 8px; } 100% { height: 35px; } }
     .viz-bar:nth-child(1) { animation-delay: 0s; }
     .viz-bar:nth-child(2) { animation-delay: 0.1s; }
     .viz-bar:nth-child(3) { animation-delay: 0.2s; }
@@ -173,118 +141,137 @@
     .viz-bar:nth-child(9) { animation-delay: 0.2s; }
 
     /* ─── Status ─── */
-    .status {
-      text-align: center;
-      margin-bottom: 1.5rem;
-    }
-
+    .status { text-align: center; margin-bottom: 1.5rem; }
     .status-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-      padding: 0.4rem 1rem;
-      border-radius: 999px;
-      font-size: 0.8rem;
-      font-weight: 600;
-      background: var(--surface-alt);
-      color: var(--text-muted);
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      padding: 0.4rem 1rem; border-radius: 999px; font-size: 0.8rem;
+      font-weight: 600; background: var(--surface-alt); color: var(--text-muted);
       border: 1px solid var(--border);
     }
-
-    .status-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--text-muted);
-    }
-
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-muted); }
     .status-dot.listening { background: var(--green); animation: blink 1.5s infinite; }
     .status-dot.thinking { background: var(--yellow); animation: blink 0.5s infinite; }
     .status-dot.speaking { background: var(--accent); animation: blink 0.8s infinite; }
+    .status-dot.connecting { background: var(--yellow); animation: blink 0.5s infinite; }
     .status-dot.error { background: var(--red); }
-
-    @keyframes blink {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.3; }
-    }
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
 
     /* ─── Transcript ─── */
     .transcript-area {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 1.5rem;
-      padding: 1.5rem;
-      max-height: 400px;
-      overflow-y: auto;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 1.5rem; padding: 1.5rem; max-height: 400px; overflow-y: auto;
     }
-
     .transcript-area h3 {
-      font-size: 0.75rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.1em;
-      color: var(--text-muted);
-      margin-bottom: 1rem;
+      font-size: 0.75rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.1em; color: var(--text-muted); margin-bottom: 1rem;
     }
-
-    .transcript-messages {
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-    }
-
+    .transcript-messages { display: flex; flex-direction: column; gap: 0.75rem; }
     .msg {
-      padding: 0.75rem 1rem;
-      border-radius: 1rem;
-      font-size: 0.9rem;
-      line-height: 1.5;
-      max-width: 90%;
-      animation: fade-in 0.3s ease;
+      padding: 0.75rem 1rem; border-radius: 1rem; font-size: 0.9rem;
+      line-height: 1.5; max-width: 90%; animation: fade-in 0.3s ease;
     }
+    @keyframes fade-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .msg.user { background: var(--primary); color: white; align-self: flex-end; border-bottom-right-radius: 4px; }
+    .msg.ai { background: var(--surface-alt); color: var(--text); align-self: flex-start; border-bottom-left-radius: 4px; border: 1px solid var(--border); }
+    .msg.interim { background: transparent; color: var(--text-muted); font-style: italic; align-self: flex-end; border: 1px dashed var(--border); }
+    .empty-state { text-align: center; color: var(--text-muted); font-size: 0.85rem; padding: 2rem 0; }
 
-    @keyframes fade-in {
-      from { opacity: 0; transform: translateY(8px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    .msg.user {
-      background: var(--primary);
-      color: white;
-      align-self: flex-end;
-      border-bottom-right-radius: 4px;
-    }
-
-    .msg.ai {
-      background: var(--surface-alt);
-      color: var(--text);
-      align-self: flex-start;
-      border-bottom-left-radius: 4px;
-      border: 1px solid var(--border);
-    }
-
-    .msg.interim {
-      background: transparent;
-      color: var(--text-muted);
-      font-style: italic;
-      align-self: flex-end;
-      border: 1px dashed var(--border);
-    }
-
-    .empty-state {
-      text-align: center;
-      color: var(--text-muted);
-      font-size: 0.85rem;
-      padding: 2rem 0;
-    }
-
-    /* ─── Scrollbar ─── */
     .transcript-area::-webkit-scrollbar { width: 6px; }
     .transcript-area::-webkit-scrollbar-track { background: transparent; }
     .transcript-area::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    /* ─── Hidden sections ─── */
+    .hidden { display: none !important; }
+
+    /* ═══════════════════════════════════════════════════════════
+       VIDEO MODAL (Tavus CVI)
+    ═══════════════════════════════════════════════════════════ */
+    .video-modal {
+      position: fixed; inset: 0; z-index: 1000;
+      background: rgba(0,0,0,0.9);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      animation: modal-in 0.4s ease;
+    }
+    @keyframes modal-in { from { opacity: 0; } to { opacity: 1; } }
+
+    .video-modal-header {
+      position: absolute; top: 0; left: 0; right: 0;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 1.5rem 2rem; z-index: 10;
+      background: linear-gradient(to bottom, rgba(0,0,0,0.8), transparent);
+    }
+    .video-modal-title {
+      display: flex; align-items: center; gap: 0.75rem;
+    }
+    .video-modal-title .live-badge {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      padding: 0.3rem 0.8rem; border-radius: 999px;
+      background: rgba(239,68,68,0.2); border: 1px solid rgba(239,68,68,0.4);
+      font-size: 0.7rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.1em; color: #EF4444;
+    }
+    .video-modal-title .live-badge .dot {
+      width: 6px; height: 6px; border-radius: 50%; background: #EF4444;
+      animation: blink 1s infinite;
+    }
+    .video-modal-title span {
+      font-size: 0.9rem; font-weight: 600; color: white;
+    }
+
+    .end-demo-btn {
+      padding: 0.6rem 1.5rem; border-radius: 12px; border: none;
+      background: rgba(239,68,68,0.2); color: #EF4444;
+      font-size: 0.85rem; font-weight: 600; cursor: pointer;
+      border: 1px solid rgba(239,68,68,0.3);
+      transition: all 0.2s ease;
+    }
+    .end-demo-btn:hover {
+      background: var(--red); color: white;
+    }
+
+    .video-container {
+      width: 100%; max-width: 900px; aspect-ratio: 16/9;
+      border-radius: 1.5rem; overflow: hidden;
+      background: var(--surface); border: 1px solid var(--border);
+      position: relative;
+    }
+    .video-container iframe {
+      width: 100%; height: 100%; border: none;
+    }
+
+    .video-loading {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 1rem;
+      background: var(--surface);
+    }
+    .video-loading .spinner {
+      width: 48px; height: 48px; border: 4px solid var(--border);
+      border-top-color: var(--accent); border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .video-loading p { color: var(--text-muted); font-size: 0.9rem; }
+
+    .video-status-bar {
+      margin-top: 1rem; display: flex; align-items: center;
+      gap: 1rem; justify-content: center;
+    }
+    .video-status-bar .badge {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      padding: 0.4rem 1rem; border-radius: 999px; font-size: 0.75rem;
+      font-weight: 600; background: var(--surface-alt);
+      color: var(--text-muted); border: 1px solid var(--border);
+    }
+    .video-status-bar .badge.connected {
+      background: rgba(16,185,129,0.1); color: var(--green);
+      border-color: rgba(16,185,129,0.3);
+    }
   </style>
 </head>
 <body>
-  <div class="container">
+  <div class="container" id="mainContainer">
     <!-- Header -->
     <div class="header">
       <div class="logo">
@@ -293,170 +280,332 @@
         </div>
         <div class="logo-text">demo <span>exp</span></div>
       </div>
-      <p>AI Voice Sales Agent — Click the mic to start talking</p>
+      <p>AI Sales Demo Agent — Choose your demo mode</p>
     </div>
 
-    <!-- Voice Panel -->
-    <div class="voice-panel">
-      <!-- Visualizer -->
-      <div class="visualizer" id="visualizer">
-        <div class="viz-bar"></div>
-        <div class="viz-bar"></div>
-        <div class="viz-bar"></div>
-        <div class="viz-bar"></div>
-        <div class="viz-bar"></div>
-        <div class="viz-bar"></div>
-        <div class="viz-bar"></div>
-        <div class="viz-bar"></div>
-        <div class="viz-bar"></div>
-      </div>
-
-      <!-- Mic Button -->
-      <button class="start-btn" id="startBtn" onclick="toggleVoice()">
-        <svg id="micIcon" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
-        </svg>
-        <svg id="stopIcon" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="display:none">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 7.5A2.25 2.25 0 017.5 5.25h9a2.25 2.25 0 012.25 2.25v9a2.25 2.25 0 01-2.25 2.25h-9a2.25 2.25 0 01-2.25-2.25v-9z" />
-        </svg>
+    <!-- Mode Tabs -->
+    <div class="mode-tabs">
+      <button class="mode-tab active" id="voiceTab" onclick="switchMode('voice')">
+        <svg fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" /></svg>
+        Voice Only
       </button>
+      <button class="mode-tab" id="videoTab" onclick="switchMode('video')">
+        <svg fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m15.75 10.5 4.72-4.72a.75.75 0 0 1 1.28.53v11.38a.75.75 0 0 1-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 0 0 2.25-2.25v-9a2.25 2.25 0 0 0-2.25-2.25h-9A2.25 2.25 0 0 0 2.25 7.5v9a2.25 2.25 0 0 0 2.25 2.25Z" /></svg>
+        Video Demo
+      </button>
+    </div>
 
-      <!-- Status -->
-      <div class="status">
-        <div class="status-badge">
-          <div class="status-dot" id="statusDot"></div>
-          <span id="statusText">Ready</span>
+    <!-- ═══ VOICE ONLY PANEL ═══ -->
+    <div id="voicePanel">
+      <div class="voice-panel">
+        <div class="visualizer" id="visualizer">
+          <div class="viz-bar"></div><div class="viz-bar"></div><div class="viz-bar"></div>
+          <div class="viz-bar"></div><div class="viz-bar"></div><div class="viz-bar"></div>
+          <div class="viz-bar"></div><div class="viz-bar"></div><div class="viz-bar"></div>
+        </div>
+        <button class="action-btn mic-btn" id="micBtn" onclick="toggleVoice()">
+          <svg id="micIcon" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
+          </svg>
+          <svg id="stopIcon" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="display:none">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 7.5A2.25 2.25 0 017.5 5.25h9a2.25 2.25 0 012.25 2.25v9a2.25 2.25 0 01-2.25 2.25h-9a2.25 2.25 0 01-2.25-2.25v-9z" />
+          </svg>
+        </button>
+        <div class="status">
+          <div class="status-badge">
+            <div class="status-dot" id="voiceStatusDot"></div>
+            <span id="voiceStatusText">Ready — click mic to talk</span>
+          </div>
+        </div>
+      </div>
+      <div class="transcript-area" id="transcriptArea">
+        <h3>Conversation</h3>
+        <div class="transcript-messages" id="messages">
+          <div class="empty-state" id="emptyState">Your conversation will appear here...</div>
         </div>
       </div>
     </div>
 
-    <!-- Transcript -->
-    <div class="transcript-area" id="transcriptArea">
-      <h3>Conversation</h3>
-      <div class="transcript-messages" id="messages">
-        <div class="empty-state" id="emptyState">
-          Your conversation will appear here...
+    <!-- ═══ VIDEO DEMO PANEL ═══ -->
+    <div id="videoPanel" class="hidden">
+      <div class="voice-panel" style="text-align:center;">
+        <div style="margin-bottom:1.5rem;">
+          <svg style="width:64px;height:64px;color:var(--green);margin-bottom:1rem;" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" d="m15.75 10.5 4.72-4.72a.75.75 0 0 1 1.28.53v11.38a.75.75 0 0 1-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 0 0 2.25-2.25v-9a2.25 2.25 0 0 0-2.25-2.25h-9A2.25 2.25 0 0 0 2.25 7.5v9a2.25 2.25 0 0 0 2.25 2.25Z" />
+          </svg>
+          <h3 style="font-size:1.2rem;font-weight:700;margin-bottom:0.5rem;">Live AI Video Demo</h3>
+          <p style="color:var(--text-muted);font-size:0.9rem;max-width:400px;margin:0 auto 1.5rem;">
+            Meet Daniel, your AI sales demo agent. He'll walk you through demo exp in a live video conversation.
+          </p>
+        </div>
+        <button class="action-btn video-btn" id="videoStartBtn" onclick="startVideoDemo()" style="width:auto;height:auto;border-radius:16px;padding:1rem 2.5rem;">
+          <svg style="width:24px;height:24px;margin-right:0.5rem;" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" d="m15.75 10.5 4.72-4.72a.75.75 0 0 1 1.28.53v11.38a.75.75 0 0 1-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 0 0 2.25-2.25v-9a2.25 2.25 0 0 0-2.25-2.25h-9A2.25 2.25 0 0 0 2.25 7.5v9a2.25 2.25 0 0 0 2.25 2.25Z" />
+          </svg>
+          <span id="videoStartText" style="font-size:1rem;font-weight:700;">Start Video Demo</span>
+        </button>
+        <div class="status" style="margin-top:1.5rem;">
+          <div class="status-badge">
+            <div class="status-dot" id="videoStatusDot"></div>
+            <span id="videoStatusText">Ready</span>
+          </div>
         </div>
       </div>
     </div>
   </div>
 
+  <!-- ═══ VIDEO MODAL (Tavus CVI) ═══ -->
+  <div class="video-modal hidden" id="videoModal">
+    <div class="video-modal-header">
+      <div class="video-modal-title">
+        <div class="live-badge"><div class="dot"></div>LIVE</div>
+        <span>demo exp — AI Video Demo</span>
+      </div>
+      <button class="end-demo-btn" onclick="endVideoDemo()">End Demo</button>
+    </div>
+
+    <div class="video-container" id="videoContainer">
+      <div class="video-loading" id="videoLoading">
+        <div class="spinner"></div>
+        <p id="videoLoadingText">Connecting to your AI demo agent...</p>
+      </div>
+    </div>
+
+    <div class="video-status-bar">
+      <div class="badge" id="videoConnectionBadge">
+        <div class="status-dot connecting"></div>
+        <span id="videoConnectionText">Connecting...</span>
+      </div>
+    </div>
+  </div>
+
   <script>
-    // ─── State ─────────────────────────────────────────────────
+    // ═══════════════════════════════════════════════════════════
+    //  STATE
+    // ═══════════════════════════════════════════════════════════
+    let currentMode = "voice";
+
+    // Voice-only state
     let ws = null;
     let mediaStream = null;
     let audioContext = null;
     let processor = null;
-    let isActive = false;
-
-    // Audio playback queue
+    let isVoiceActive = false;
     let audioQueue = [];
     let isPlaying = false;
     let playbackContext = null;
-
-    // ─── DOM ───────────────────────────────────────────────────
-    const startBtn = document.getElementById("startBtn");
-    const micIcon = document.getElementById("micIcon");
-    const stopIcon = document.getElementById("stopIcon");
-    const statusDot = document.getElementById("statusDot");
-    const statusText = document.getElementById("statusText");
-    const messages = document.getElementById("messages");
-    const emptyState = document.getElementById("emptyState");
-    const vizBars = document.querySelectorAll(".viz-bar");
     let interimEl = null;
 
-    // ─── Toggle Voice ──────────────────────────────────────────
+    // Tavus Video state
+    let tavusConversationId = null;
+    let dailyCallFrame = null;
+    let isVideoLoading = false;
+
+    // ═══════════════════════════════════════════════════════════
+    //  MODE SWITCHING
+    // ═══════════════════════════════════════════════════════════
+    function switchMode(mode) {
+      currentMode = mode;
+
+      // Stop any active sessions
+      if (isVoiceActive) stopVoice();
+
+      document.getElementById("voiceTab").classList.toggle("active", mode === "voice");
+      document.getElementById("videoTab").classList.toggle("active", mode === "video");
+      document.getElementById("voicePanel").classList.toggle("hidden", mode !== "voice");
+      document.getElementById("videoPanel").classList.toggle("hidden", mode !== "video");
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  TAVUS VIDEO DEMO
+    // ═══════════════════════════════════════════════════════════
+    async function startVideoDemo() {
+      if (isVideoLoading) return;
+      isVideoLoading = true;
+
+      const btn = document.getElementById("videoStartBtn");
+      const txt = document.getElementById("videoStartText");
+      btn.classList.add("loading");
+      txt.textContent = "Connecting...";
+      updateVideoStatus("Connecting to Tavus...", "connecting");
+
+      try {
+        // Call our server to create a Tavus conversation
+        const res = await fetch("/api/tavus/start", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+        });
+
+        const data = await res.json();
+
+        if (!data.success) {
+          throw new Error(data.error || "Failed to create conversation");
+        }
+
+        tavusConversationId = data.conversation_id;
+        console.log("Tavus conversation:", data.conversation_url);
+
+        // Show the video modal
+        document.getElementById("videoModal").classList.remove("hidden");
+
+        // Create Daily.co call frame
+        const container = document.getElementById("videoContainer");
+
+        dailyCallFrame = DailyIframe.createFrame(container, {
+          iframeStyle: {
+            width: "100%",
+            height: "100%",
+            border: "none",
+            borderRadius: "1.5rem",
+          },
+          showLeaveButton: false,
+          showFullscreenButton: true,
+        });
+
+        // Daily.co event handlers
+        dailyCallFrame.on("joined-meeting", () => {
+          console.log("Joined Daily.co room");
+          document.getElementById("videoLoading").classList.add("hidden");
+          updateVideoConnectionBadge("Connected", true);
+        });
+
+        dailyCallFrame.on("left-meeting", () => {
+          console.log("Left Daily.co room");
+          cleanupVideoDemo();
+        });
+
+        dailyCallFrame.on("error", (err) => {
+          console.error("Daily.co error:", err);
+          updateVideoConnectionBadge("Error", false);
+        });
+
+        // Join the Daily.co room
+        await dailyCallFrame.join({ url: data.conversation_url });
+
+      } catch (err) {
+        console.error("Video demo error:", err);
+        alert("Failed to start video demo: " + err.message);
+        cleanupVideoDemo();
+      } finally {
+        isVideoLoading = false;
+        btn.classList.remove("loading");
+        txt.textContent = "Start Video Demo";
+      }
+    }
+
+    async function endVideoDemo() {
+      try {
+        if (dailyCallFrame) {
+          await dailyCallFrame.leave();
+          dailyCallFrame.destroy();
+          dailyCallFrame = null;
+        }
+
+        if (tavusConversationId) {
+          await fetch("/api/tavus/end", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ conversation_id: tavusConversationId }),
+          });
+          tavusConversationId = null;
+        }
+      } catch (err) {
+        console.error("Error ending demo:", err);
+      }
+
+      cleanupVideoDemo();
+    }
+
+    function cleanupVideoDemo() {
+      document.getElementById("videoModal").classList.add("hidden");
+      document.getElementById("videoLoading").classList.remove("hidden");
+      updateVideoStatus("Ready", "");
+      updateVideoConnectionBadge("Connecting...", false);
+
+      if (dailyCallFrame) {
+        try { dailyCallFrame.destroy(); } catch (e) {}
+        dailyCallFrame = null;
+      }
+      tavusConversationId = null;
+      isVideoLoading = false;
+    }
+
+    function updateVideoStatus(text, state) {
+      document.getElementById("videoStatusText").textContent = text;
+      document.getElementById("videoStatusDot").className = "status-dot " + state;
+    }
+
+    function updateVideoConnectionBadge(text, connected) {
+      const badge = document.getElementById("videoConnectionBadge");
+      const span = document.getElementById("videoConnectionText");
+      span.textContent = text;
+      badge.classList.toggle("connected", connected);
+      badge.querySelector(".status-dot").className = connected
+        ? "status-dot listening"
+        : "status-dot connecting";
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  VOICE-ONLY MODE (original)
+    // ═══════════════════════════════════════════════════════════
+    const micBtn = document.getElementById("micBtn");
+    const micIcon = document.getElementById("micIcon");
+    const stopIcon = document.getElementById("stopIcon");
+    const vizBars = document.querySelectorAll(".viz-bar");
+
     async function toggleVoice() {
-      if (isActive) {
+      if (isVoiceActive) {
         stopVoice();
       } else {
         await startVoice();
       }
     }
 
-    // ─── Start Voice ───────────────────────────────────────────
     async function startVoice() {
       try {
-        // Get mic access
         mediaStream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            sampleRate: 16000,
-            channelCount: 1,
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true,
-          },
+          audio: { sampleRate: 16000, channelCount: 1, echoCancellation: true,
+            noiseSuppression: true, autoGainControl: true },
         });
-
-        // Connect WebSocket
         const protocol = location.protocol === "https:" ? "wss:" : "ws:";
         ws = new WebSocket(`${protocol}//${location.host}`);
         ws.binaryType = "arraybuffer";
 
         ws.onopen = () => {
-          console.log("WebSocket connected");
           ws.send(JSON.stringify({ type: "start" }));
           startAudioProcessing();
-          setActive(true);
+          setVoiceActive(true);
         };
-
         ws.onmessage = handleServerMessage;
-
-        ws.onclose = () => {
-          console.log("WebSocket closed");
-          stopVoice();
-        };
-
-        ws.onerror = (err) => {
-          console.error("WebSocket error:", err);
-          updateStatus("Error", "error");
-        };
+        ws.onclose = () => stopVoice();
+        ws.onerror = () => updateVoiceStatus("Error", "error");
       } catch (err) {
-        console.error("Failed to start:", err);
-        alert("Microphone access is required. Please allow mic access and try again.");
+        alert("Microphone access is required.");
       }
     }
 
-    // ─── Stop Voice ────────────────────────────────────────────
     function stopVoice() {
       if (ws && ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify({ type: "stop" }));
         ws.close();
       }
       ws = null;
-
-      if (processor) {
-        processor.disconnect();
-        processor = null;
-      }
-      if (audioContext) {
-        audioContext.close();
-        audioContext = null;
-      }
-      if (mediaStream) {
-        mediaStream.getTracks().forEach((t) => t.stop());
-        mediaStream = null;
-      }
-
+      if (processor) { processor.disconnect(); processor = null; }
+      if (audioContext) { audioContext.close(); audioContext = null; }
+      if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
       audioQueue = [];
       isPlaying = false;
-      setActive(false);
-      updateStatus("Ready", "");
+      setVoiceActive(false);
+      updateVoiceStatus("Ready — click mic to talk", "");
     }
 
-    // ─── Audio Processing (mic → WebSocket) ────────────────────
     function startAudioProcessing() {
       audioContext = new AudioContext({ sampleRate: 16000 });
       const source = audioContext.createMediaStreamSource(mediaStream);
-
-      // Use ScriptProcessorNode for PCM access
       processor = audioContext.createScriptProcessor(4096, 1, 1);
-
       processor.onaudioprocess = (e) => {
         if (!ws || ws.readyState !== WebSocket.OPEN) return;
-
         const input = e.inputBuffer.getChannelData(0);
-        // Convert Float32 to Int16 PCM
         const pcm = new Int16Array(input.length);
         for (let i = 0; i < input.length; i++) {
           const s = Math.max(-1, Math.min(1, input[i]));
@@ -464,83 +613,56 @@
         }
         ws.send(pcm.buffer);
       };
-
       source.connect(processor);
       processor.connect(audioContext.destination);
     }
 
-    // ─── Handle Server Messages ────────────────────────────────
     function handleServerMessage(event) {
       if (event.data instanceof ArrayBuffer) {
-        // Audio data from ElevenLabs TTS
         audioQueue.push(event.data);
-        if (!isPlaying) {
-          playNextChunk();
-        }
+        if (!isPlaying) playNextChunk();
         return;
       }
-
       try {
         const msg = JSON.parse(event.data);
-
         switch (msg.type) {
-          case "transcript":
-            handleTranscript(msg);
-            break;
-          case "ai_response":
-            addMessage("ai", msg.text);
-            break;
-          case "ai_done":
-            // AI finished speaking
-            break;
+          case "transcript": handleTranscript(msg); break;
+          case "ai_response": addMessage("ai", msg.text); break;
+          case "ai_done": break;
           case "status":
-            const statusMap = {
-              "Listening...": "listening",
-              "Thinking...": "thinking",
-              "Speaking...": "speaking",
-            };
-            updateStatus(msg.message, statusMap[msg.message] || "");
+            const m = { "Listening...": "listening", "Thinking...": "thinking", "Speaking...": "speaking" };
+            updateVoiceStatus(msg.message, m[msg.message] || "");
             setVisualizerActive(msg.message === "Listening...");
             break;
-          case "error":
-            updateStatus(msg.message, "error");
-            break;
+          case "error": updateVoiceStatus(msg.message, "error"); break;
         }
-      } catch (e) {
-        // binary data that wasn't ArrayBuffer
-      }
+      } catch (e) {}
     }
 
-    // ─── Transcript Handling ───────────────────────────────────
     function handleTranscript(msg) {
-      if (emptyState) emptyState.remove();
-
+      const empty = document.getElementById("emptyState");
+      if (empty) empty.remove();
       if (msg.is_final) {
-        // Remove interim element
-        if (interimEl) {
-          interimEl.remove();
-          interimEl = null;
-        }
+        if (interimEl) { interimEl.remove(); interimEl = null; }
         addMessage("user", msg.text);
       } else {
-        // Update or create interim element
         if (!interimEl) {
           interimEl = document.createElement("div");
           interimEl.className = "msg interim";
-          messages.appendChild(interimEl);
+          document.getElementById("messages").appendChild(interimEl);
         }
         interimEl.textContent = msg.text;
         scrollToBottom();
       }
     }
 
-    // ─── Add Message ───────────────────────────────────────────
     function addMessage(role, text) {
-      if (emptyState) emptyState.remove();
+      const empty = document.getElementById("emptyState");
+      if (empty) empty.remove();
       const el = document.createElement("div");
       el.className = `msg ${role}`;
       el.textContent = text;
-      messages.appendChild(el);
+      document.getElementById("messages").appendChild(el);
       scrollToBottom();
     }
 
@@ -549,16 +671,9 @@
       area.scrollTop = area.scrollHeight;
     }
 
-    // ─── Audio Playback ────────────────────────────────────────
     async function playNextChunk() {
-      if (audioQueue.length === 0) {
-        isPlaying = false;
-        return;
-      }
-
+      if (audioQueue.length === 0) { isPlaying = false; return; }
       isPlaying = true;
-
-      // Combine all queued chunks into one buffer
       const allChunks = audioQueue.splice(0, audioQueue.length);
       const totalLength = allChunks.reduce((sum, c) => sum + c.byteLength, 0);
       const combined = new Uint8Array(totalLength);
@@ -567,52 +682,37 @@
         combined.set(new Uint8Array(chunk), offset);
         offset += chunk.byteLength;
       }
-
       try {
-        if (!playbackContext) {
-          playbackContext = new AudioContext();
-        }
+        if (!playbackContext) playbackContext = new AudioContext();
         const audioBuffer = await playbackContext.decodeAudioData(combined.buffer.slice(0));
         const source = playbackContext.createBufferSource();
         source.buffer = audioBuffer;
         source.connect(playbackContext.destination);
         source.onended = () => {
-          // Check if more chunks arrived while playing
-          if (audioQueue.length > 0) {
-            playNextChunk();
-          } else {
-            isPlaying = false;
-          }
+          if (audioQueue.length > 0) playNextChunk();
+          else isPlaying = false;
         };
         source.start();
       } catch (err) {
-        console.error("Audio playback error:", err);
         isPlaying = false;
-
-        // Try again with remaining chunks
-        if (audioQueue.length > 0) {
-          setTimeout(playNextChunk, 100);
-        }
+        if (audioQueue.length > 0) setTimeout(playNextChunk, 100);
       }
     }
 
-    // ─── UI Helpers ────────────────────────────────────────────
-    function setActive(active) {
-      isActive = active;
-      startBtn.classList.toggle("active", active);
+    function setVoiceActive(active) {
+      isVoiceActive = active;
+      micBtn.classList.toggle("active", active);
       micIcon.style.display = active ? "none" : "block";
       stopIcon.style.display = active ? "block" : "none";
     }
 
-    function updateStatus(text, state) {
-      statusText.textContent = text;
-      statusDot.className = "status-dot " + state;
+    function updateVoiceStatus(text, state) {
+      document.getElementById("voiceStatusText").textContent = text;
+      document.getElementById("voiceStatusDot").className = "status-dot " + state;
     }
 
     function setVisualizerActive(active) {
-      vizBars.forEach((bar) => {
-        bar.classList.toggle("active", active);
-      });
+      vizBars.forEach(bar => bar.classList.toggle("active", active));
     }
   </script>
 </body>
