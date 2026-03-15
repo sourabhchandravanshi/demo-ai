@@ -311,6 +311,7 @@
             <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 7.5A2.25 2.25 0 017.5 5.25h9a2.25 2.25 0 012.25 2.25v9a2.25 2.25 0 01-2.25 2.25h-9a2.25 2.25 0 01-2.25-2.25v-9z" />
           </svg>
         </button>
+        <button id="voiceEndBtn" class="end-demo-btn hidden" style="margin: 0 auto 1.5rem; display: block; border-color: var(--primary); color: var(--primary-light); background: rgba(108,92,231,0.1);" onclick="endVoiceDemo()">End Demo & View Results</button>
         <div class="status">
           <div class="status-badge">
             <div class="status-dot" id="voiceStatusDot"></div>
@@ -379,6 +380,18 @@
     </div>
   </div>
 
+  <!-- ═══ RESULTS MODAL ═══ -->
+  <div class="video-modal hidden" id="resultsModal" style="z-index: 2000; background: rgba(0,0,0,0.95);">
+    <div style="background: var(--surface); padding: 3rem; border-radius: 1.5rem; border: 1px solid var(--border); max-width: 500px; width: 90%; text-align: center;">
+      <h2 style="font-size: 1.5rem; margin-bottom: 1rem; color: white;">Demo Complete</h2>
+      <p id="resultSummary" style="color: var(--text-muted); margin-bottom: 2rem; line-height: 1.6;"></p>
+      
+      <div id="resultActionArea" style="margin-top: 2rem; margin-bottom: 1.5rem;"></div>
+      
+      <button onclick="location.reload()" style="background: transparent; border: 1px solid var(--border); color: var(--text-muted); padding: 0.5rem 1.5rem; border-radius: 8px; cursor: pointer;">Start New Demo</button>
+    </div>
+  </div>
+
   <script>
     // ═══════════════════════════════════════════════════════════
     //  STATE
@@ -414,6 +427,46 @@
       document.getElementById("videoTab").classList.toggle("active", mode === "video");
       document.getElementById("voicePanel").classList.toggle("hidden", mode !== "voice");
       document.getElementById("videoPanel").classList.toggle("hidden", mode !== "video");
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  RESULTS LOGIC
+    // ═══════════════════════════════════════════════════════════
+    function showResults(data) {
+      if (!data) return;
+      document.getElementById("videoModal").classList.add("hidden");
+      
+      const modal = document.getElementById("resultsModal");
+      const summaryEl = document.getElementById("resultSummary");
+      const actionArea = document.getElementById("resultActionArea");
+      
+      modal.classList.remove("hidden");
+      summaryEl.textContent = data.summary;
+      
+      if (data.next_step === "book_call") {
+        actionArea.innerHTML = `
+          <div style="background: rgba(16,185,129,0.1); border: 1px solid var(--green); padding: 1.5rem; border-radius: 1rem;">
+            <h3 style="color: var(--green); margin-bottom: 0.5rem;">Ready for the next step?</h3>
+            <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1rem;">Based on our conversation, it sounds like demo exp is a great fit. Let's get you set up with a technical deep dive.</p>
+            <a href="https://calendly.com" target="_blank" style="display: inline-block; background: var(--green); color: white; padding: 0.8rem 2rem; border-radius: 8px; text-decoration: none; font-weight: 600;">Book a Call</a>
+          </div>
+        `;
+      } else if (data.next_step === "nurture") {
+        actionArea.innerHTML = `
+          <div style="background: var(--surface-alt); border: 1px solid var(--border); padding: 1.5rem; border-radius: 1rem;">
+            <h3 style="color: white; margin-bottom: 0.5rem;">Thanks for exploring!</h3>
+            <p style="color: var(--text-muted); font-size: 0.9rem;">We'll send you an email shortly with some helpful case studies and resources about demo exp.</p>
+          </div>
+        `;
+      } else {
+        actionArea.innerHTML = `
+          <div style="background: var(--surface-alt); border: 1px solid var(--border); padding: 1.5rem; border-radius: 1rem;">
+            <h3 style="color: white; margin-bottom: 0.5rem;">Check out our plans</h3>
+            <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1rem;">Start automating your demos today with our self-serve plans.</p>
+            <a href="#" style="display: inline-block; background: white; color: black; padding: 0.8rem 2rem; border-radius: 8px; text-decoration: none; font-weight: 600;">View Pricing</a>
+          </div>
+        `;
+      }
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -494,6 +547,9 @@
     }
 
     async function endVideoDemo() {
+      document.getElementById("videoLoading").classList.remove("hidden");
+      document.getElementById("videoLoadingText").textContent = "Analyzing conversation...";
+
       try {
         if (dailyCallFrame) {
           await dailyCallFrame.leave();
@@ -502,12 +558,18 @@
         }
 
         if (tavusConversationId) {
-          await fetch("/api/tavus/end", {
+          const res = await fetch("/api/tavus/end", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ conversation_id: tavusConversationId }),
           });
+          const data = await res.json();
           tavusConversationId = null;
+
+          if (data.lead_score) {
+            showResults(data.lead_score);
+            return; // Don't run standard cleanup, we are showing results
+          }
         }
       } catch (err) {
         console.error("Error ending demo:", err);
@@ -634,6 +696,9 @@
             updateVoiceStatus(msg.message, m[msg.message] || "");
             setVisualizerActive(msg.message === "Listening...");
             break;
+          case "lead_score":
+            showResults(msg.data);
+            break;
           case "error": updateVoiceStatus(msg.message, "error"); break;
         }
       } catch (e) {}
@@ -704,6 +769,20 @@
       micBtn.classList.toggle("active", active);
       micIcon.style.display = active ? "none" : "block";
       stopIcon.style.display = active ? "block" : "none";
+      
+      const endBtn = document.getElementById("voiceEndBtn");
+      if (active) {
+        endBtn.classList.remove("hidden");
+      }
+    }
+
+    function endVoiceDemo() {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "end_demo" }));
+        updateVoiceStatus("Scoring lead...", "thinking");
+        setVoiceActive(false);
+        document.getElementById("voiceEndBtn").classList.add("hidden");
+      }
     }
 
     function updateVoiceStatus(text, state) {

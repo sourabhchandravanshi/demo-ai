@@ -14,6 +14,7 @@ const ELEVENLABS_API_KEY = process.env.ELEVENLABS_API_KEY;
 const ELEVENLABS_VOICE_ID = "21m00Tcm4TlvDq8ikWAM"; // Rachel
 const TAVUS_API_KEY = process.env.TAVUS_API_KEY;
 const TAVUS_REPLICA_ID = process.env.TAVUS_REPLICA_ID;
+const ZAPIER_WEBHOOK_URL = process.env.ZAPIER_WEBHOOK_URL;
 
 const SYSTEM_PROMPT = `You are an AI sales demo agent for demo exp — an AI video sales agent platform for B2B SaaS companies. 
 Ask discovery questions. Qualify their use case. Guide them through a product demo. Be conversational.
@@ -214,7 +215,7 @@ app.post("/api/tavus/end", async (req, res) => {
   try {
     console.log(`⏹️  Ending Tavus conversation: ${conversation_id}`);
 
-    const response = await fetch(`https://tavusapi.com/v2/conversations/${conversation_id}/end`, {
+    const endResponse = await fetch(`https://tavusapi.com/v2/conversations/${conversation_id}/end`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -222,15 +223,40 @@ app.post("/api/tavus/end", async (req, res) => {
       },
     });
 
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(`Tavus end conversation failed (${response.status}): ${errorText}`);
+    if (!endResponse.ok) {
+      const errorText = await endResponse.text();
+      throw new Error(`Tavus end conversation failed (${endResponse.status}): ${errorText}`);
     }
 
     activeConversations.delete(conversation_id);
     console.log(`✅ Tavus conversation ended: ${conversation_id}`);
 
-    res.json({ success: true });
+    // Wait a brief moment for the transcript to settle
+    await new Promise(r => setTimeout(r, 1500));
+
+    console.log("📜 Fetching verbose conversation data...");
+    const getResponse = await fetch(`https://tavusapi.com/v2/conversations/${conversation_id}?verbose=true`, {
+      method: "GET",
+      headers: { "x-api-key": TAVUS_API_KEY }
+    });
+
+    let scoreData = null;
+    let transcriptText = "";
+
+    if (getResponse.ok) {
+      const convData = await getResponse.json();
+      if (convData.transcript) {
+        transcriptText = convData.transcript.map(t => `${t.role}: ${t.content || t.text || ""}`).join("\n");
+        if (transcriptText.trim().length > 0) {
+          scoreData = await scoreLead(transcriptText);
+          await postToZapier(scoreData, transcriptText);
+        }
+      }
+    } else {
+      console.error("❌ Failed to get verbose conversation:", await getResponse.text());
+    }
+
+    res.json({ success: true, lead_score: scoreData });
   } catch (err) {
     console.error("❌ Tavus end error:", err.message);
     res.status(500).json({ success: false, error: err.message });
@@ -331,7 +357,7 @@ wss.on("connection", (ws) => {
     }
   }
 
-  ws.on("message", (message, isBinary) => {
+  ws.on("message", async (message, isBinary) => {
     if (isBinary) {
       if (dgConnection && dgConnection.getReadyState() === 1) {
         dgConnection.send(message);
@@ -345,6 +371,21 @@ wss.on("connection", (ws) => {
         } else if (msg.type === "stop") {
           console.log("⏹️  Stopping voice session");
           cleanup();
+        } else if (msg.type === "end_demo") {
+          console.log("⏹️  Ending voice demo and scoring...");
+          cleanup(); // Stops deepgram
+          const transcriptText = conversationHistory
+            .filter(m => m.role !== "system")
+            .map(m => `${m.role === 'user' ? 'user' : 'replica'}: ${m.content}`)
+            .join("\n");
+
+          let scoreData = null;
+          if (transcriptText.trim().length > 0) {
+            scoreData = await scoreLead(transcriptText);
+            await postToZapier(scoreData, transcriptText);
+          }
+          
+          sendToClient(ws, { type: "lead_score", data: scoreData });
         }
       } catch (e) {}
     }
@@ -382,6 +423,70 @@ async function getGPTResponse(messages) {
     temperature: 0.8,
   });
   return response.choices[0].message.content;
+}
+
+// ─── Lead Qualification & Scoring ──────────────────────────────
+const LEAD_SCORE_SCHEMA = {
+  name: "lead_score",
+  schema: {
+    type: "object",
+    properties: {
+      score: { type: "integer", description: "0-100" },
+      intent: { type: "string", enum: ["high", "medium", "low"] },
+      company_size: { type: "string", enum: ["1-10", "11-50", "51-200", "200+"] },
+      pain_point: { type: "string", description: "string describing their main problem" },
+      budget_signal: { type: "string", enum: ["confirmed", "possible", "none"] },
+      next_step: { type: "string", enum: ["book_call", "self_serve", "nurture"] },
+      summary: { type: "string", description: "2 sentence summary of the demo" }
+    },
+    required: ["score", "intent", "company_size", "pain_point", "budget_signal", "next_step", "summary"],
+    additionalProperties: false
+  },
+  strict: true
+};
+
+async function scoreLead(transcript) {
+  console.log("📊 Scoring lead based on transcript...");
+  try {
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o",
+      messages: [
+        { role: "system", content: "You are an AI sales manager. Review the following demo conversation transcript and evaluate the lead. Output the evaluation in the exact JSON format requested." },
+        { role: "user", content: transcript }
+      ],
+      response_format: { type: "json_schema", json_schema: LEAD_SCORE_SCHEMA },
+      temperature: 0
+    });
+    
+    const scoreData = JSON.parse(response.choices[0].message.content);
+    console.log(`✅ Lead scored: ${scoreData.score} (${scoreData.intent} intent) -> ${scoreData.next_step}`);
+    return scoreData;
+  } catch (err) {
+    console.error("❌ Scoring error:", err.message);
+    return null;
+  }
+}
+
+async function postToZapier(scoreData, transcript) {
+  if (!ZAPIER_WEBHOOK_URL || !scoreData) return;
+  console.log("⚡ Posting to Zapier webhook...");
+  try {
+    const response = await fetch(ZAPIER_WEBHOOK_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...scoreData,
+        transcript: transcript
+      })
+    });
+    if (response.ok) {
+      console.log("✅ Zapier webhook successful");
+    } else {
+      console.error("❌ Zapier webhook failed:", response.status, await response.text());
+    }
+  } catch (err) {
+    console.error("❌ Zapier webhook error:", err.message);
+  }
 }
 
 // ─── ElevenLabs TTS Streaming ──────────────────────────────────
