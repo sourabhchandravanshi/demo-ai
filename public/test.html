@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Widget Test Client Site</title>
+    <style>
+        body { font-family: sans-serif; max-width: 800px; margin: 40px auto; line-height: 1.6; }
+        .hero { background: #f3f4f6; padding: 40px; border-radius: 12px; text-align: center; }
+    </style>
+</head>
+<body>
+    <div class="hero">
+        <h1>Acme Corp Marketing Site</h1>
+        <p>This page simulates a third-party website that has embedded our AI demo widget.</p>
+    </div>
+
+    <p>Scroll down or view the bottom right of the page to see the injected sticky CTA.</p>
+
+    <!-- The actual widget embedding -->
+    <script 
+        src="/widget.js" 
+        data-api-key="test_api_key_123" 
+        data-button-text="Try the Product" 
+        data-button-color="#10b981">
+    </script>
+</body>
+</html>
